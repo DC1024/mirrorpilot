@@ -175,6 +175,7 @@
   "probe.title": "测速",
 
   "settings.appearance": "外观",
+  "settings.error_probe_target": "请输入有效的测速仓库名与标签或摘要，留空的字段将使用默认值。",
   "settings.language": "语言",
   "settings.probe": "被测镜像",
   "settings.probe_hint": "所有镜像源都会被要求返回这个镜像。留空则使用灰色提示里的默认值。",

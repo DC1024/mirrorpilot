@@ -158,7 +158,7 @@ type Target struct {
 	Reference string
 }
 
-// validate reports whether the target can be probed.
+// Validate checks whether the target has a repository and a reference.
 //
 // The checks are deliberately shallow. A repository name has a grammar, and
 // re-implementing it here would be a second implementation that is wrong at the
@@ -167,7 +167,7 @@ type Target struct {
 // because that produces a request for a path like "/v2//manifests/latest" whose
 // 404 gets recorded as the mirror failing — a confident verdict about the wrong
 // thing, which is the failure this project exists to avoid.
-func (t Target) validate() error {
+func (t Target) Validate() error {
 	if strings.Trim(t.Repository, " /") == "" {
 		return fmt.Errorf("probe target has no repository: %q", t.Repository)
 	}

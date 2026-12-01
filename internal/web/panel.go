@@ -89,6 +89,26 @@ func (s *Server) handleSettingsForm(w http.ResponseWriter, r *http.Request) {
 // handleSettings saves language, theme and the probe target.
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	repository := strings.TrimSpace(r.PostFormValue("probe_repository"))
+	reference := strings.TrimSpace(r.PostFormValue("probe_reference"))
+	fallback := probe.DefaultTarget()
+	target := probe.Target{Repository: repository, Reference: reference}
+	if repository == "" {
+		target.Repository = fallback.Repository
+	}
+	if reference == "" {
+		target.Reference = fallback.Reference
+	}
+	if err := target.Validate(); err != nil {
+		data := s.errorPage(r, "settings.title", "nav.settings", "settings.error_probe_target")
+		data.SettingsPage = &settingsPage{
+			ProbeRepository: repository,
+			ProbeReference:  reference,
+			ProbeDefault:    fallback,
+		}
+		s.render(w, r, "settings", http.StatusBadRequest, data)
+		return
+	}
 
 	// Only accept a locale we actually ship. Otherwise a stray value would be
 	// stored and every page would fall back to the default until someone
@@ -109,7 +129,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 	// An empty field clears the setting rather than storing "", which is what
 	// makes the placeholder's promise true: blank means the default.
-	if err := s.saveProbeTarget(ctx, r); err != nil {
+	if err := s.saveProbeTarget(ctx, repository, reference); err != nil {
 		s.fail(w, r, "web: save probe target", err)
 		return
 	}
@@ -119,10 +139,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveProbeTarget stores the image probes measure.
-func (s *Server) saveProbeTarget(ctx context.Context, r *http.Request) error {
-	repository := strings.TrimSpace(r.PostFormValue("probe_repository"))
-	reference := strings.TrimSpace(r.PostFormValue("probe_reference"))
-
+func (s *Server) saveProbeTarget(ctx context.Context, repository, reference string) error {
 	if err := s.storeSettingOrClear(ctx, store.SettingProbeRepository, repository); err != nil {
 		return err
 	}

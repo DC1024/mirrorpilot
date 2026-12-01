@@ -175,6 +175,7 @@
   "probe.title": "Speed test",
 
   "settings.appearance": "Appearance",
+  "settings.error_probe_target": "Enter a valid repository and reference for the probe, or leave a field blank to use its default.",
   "settings.language": "Language",
   "settings.probe": "Image to measure",
   "settings.probe_hint": "Every mirror is asked for this image. Leave a field blank to use the default shown in grey.",

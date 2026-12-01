@@ -111,7 +111,7 @@ type Prober struct {
 
 // New builds a Prober, applying defaults for anything left unset.
 func New(opts Options) (*Prober, error) {
-	if err := opts.Target.validate(); err != nil {
+	if err := opts.Target.Validate(); err != nil {
 		return nil, err
 	}
 	if opts.ConnectTimeout <= 0 {

@@ -409,6 +409,51 @@ func TestDashboardSummarisesTheCatalogue(t *testing.T) {
 	}
 }
 
+func TestProbeTargetSettingRejectsInvalidRepositoryBeforeSaving(t *testing.T) {
+	h := newHarness(t)
+	h.body(h.setup())
+
+	form := url.Values{
+		"probe_repository": {"library/busybox"},
+		"probe_reference":  {"1.36"},
+		"theme":            {"light"},
+	}
+	resp := h.post("/settings", form)
+	h.body(resp)
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("initial save = %d, want 303", resp.StatusCode)
+	}
+
+	form.Set("probe_repository", "/")
+	form.Set("probe_reference", "latest")
+	form.Set("theme", "dark")
+	resp = h.post("/settings", form)
+	body := h.body(resp)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `value="/"`) || !strings.Contains(body, "valid repository") {
+		t.Fatalf("invalid save = %d, want 400 with the submitted value and an explanation", resp.StatusCode)
+	}
+	for key, want := range map[string]string{
+		store.SettingProbeRepository: "library/busybox",
+		store.SettingProbeReference:  "1.36",
+		store.SettingTheme:           "light",
+	} {
+		if got, err := h.store.Setting(t.Context(), key); err != nil || got != want {
+			t.Errorf("setting %q = %q, %v; want %q", key, got, err, want)
+		}
+	}
+
+	form.Set("probe_repository", "library/alpine")
+	form.Set("probe_reference", " ")
+	resp = h.post("/settings", form)
+	h.body(resp)
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("corrected save = %d, want 303", resp.StatusCode)
+	}
+	if body := h.body(h.get("/probe")); !strings.Contains(body, "library/alpine:latest") {
+		t.Error("the corrected target should use the default reference")
+	}
+}
+
 // The probe target is a setting, and an empty field means the default rather
 // than an empty string.
 func TestProbeTargetSettingRoundTrips(t *testing.T) {
