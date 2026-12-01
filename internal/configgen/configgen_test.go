@@ -363,6 +363,35 @@ func TestDaemonJSONRefusesAnExistingDocumentItCannotRead(t *testing.T) {
 	}
 }
 
+func TestDaemonJSONValidatesInsecureRegistriesWithAnyMirrorScheme(t *testing.T) {
+	plain := mirror("plain", "http://plain.example", 1)
+	plain.Insecure = true
+	for scheme, selected := range map[string]Mirror{
+		"https": mirror("secure", "https://secure.example", 1),
+		"http":  plain,
+	} {
+		t.Run(scheme, func(t *testing.T) {
+			for _, existing := range []string{
+				`{"insecure-registries":null}`,
+				`{"insecure-registries":["legacy.example",null]}`,
+				`{"insecure-registries":[42]}`,
+				`{"insecure-registries":"legacy.example"}`,
+				`{"insecure-registries":[],"insecure-registries":[null]}`,
+			} {
+				got, _, err := DaemonJSON([]Mirror{selected}, existing)
+				if !errors.Is(err, ErrExisting) || got != "" {
+					t.Errorf("input %s: generated %q, err = %v; want ErrExisting and no output", existing, got, err)
+				}
+			}
+			for _, value := range []string{`[]`, `["legacy.example"]`} {
+				if _, _, err := DaemonJSON([]Mirror{selected}, `{"insecure-registries":`+value+`}`); err != nil {
+					t.Errorf("value %s: unexpected error: %v", value, err)
+				}
+			}
+		})
+	}
+}
+
 func TestDaemonJSONRefusesToGenerateNothing(t *testing.T) {
 	// An empty registry-mirrors list is a valid document that configures
 	// nothing, which reads as success. Saying so is the honest answer.

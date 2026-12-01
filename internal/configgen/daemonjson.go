@@ -59,16 +59,6 @@ func (o object) marshalJSON() ([]byte, error) {
 // MarshalJSON makes object usable directly with encoding/json.
 func (o object) MarshalJSON() ([]byte, error) { return o.marshalJSON() }
 
-// get returns a member's value.
-func (o object) get(key string) (json.RawMessage, bool) {
-	for _, m := range o {
-		if m.key == key {
-			return m.value, true
-		}
-	}
-	return nil, false
-}
-
 // set returns a copy of the object with key assigned.
 //
 // An existing key keeps its position, so the one line someone came to change
@@ -148,9 +138,19 @@ func parseObject(src string) (object, error) {
 // alternative — replacing a setting we did not understand with one we do — is
 // how a tool quietly deletes a configuration somebody had already made.
 func stringList(raw json.RawMessage, key string) ([]string, error) {
-	var values []string
-	if err := json.Unmarshal(raw, &values); err != nil {
+	var entries []*string
+	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, fmt.Errorf("%q is not an array of strings: %w", key, err)
+	}
+	if entries == nil {
+		return nil, fmt.Errorf("%q must be an array of strings, got null", key)
+	}
+	values := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry == nil {
+			return nil, fmt.Errorf("%q must contain only strings, got a null element", key)
+		}
+		values = append(values, *entry)
 	}
 	return values, nil
 }
@@ -178,15 +178,18 @@ func DaemonJSON(mirrors []Mirror, existing string) (string, []Warning, error) {
 
 	managed := insecureHosts(ranked)
 
-	// Computed before the first set, because set returns a copy and reading
-	// the caller's values afterwards would read the file we are replacing.
 	var carried []string
-	if len(managed) > 0 {
-		if raw, ok := base.get("insecure-registries"); ok {
-			carried, err = stringList(raw, "insecure-registries")
-			if err != nil {
-				return "", warnings, fmt.Errorf("%w: %v", ErrExisting, err)
-			}
+	for _, field := range base {
+		if field.key != "insecure-registries" {
+			continue
+		}
+		values, err := stringList(field.value, field.key)
+		if err != nil {
+			return "", warnings, fmt.Errorf("%w: %v", ErrExisting, err)
+		}
+		// Validate each occurrence and preserve the first list as the merge base.
+		if carried == nil {
+			carried = values
 		}
 	}
 

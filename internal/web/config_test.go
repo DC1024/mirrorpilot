@@ -285,6 +285,29 @@ func TestConfigMergeRefusesADocumentItCannotRead(t *testing.T) {
 	}
 }
 
+func TestConfigMergeRejectsNullInsecureRegistryAndAllowsRetry(t *testing.T) {
+	h := seedMirrors(t)
+
+	resp := h.post("/config", url.Values{
+		"existing": {`{"insecure-registries":[null]}`},
+	})
+	body := h.body(resp)
+	if resp.StatusCode != http.StatusBadRequest || strings.Contains(body, `id="daemon-json"`) {
+		t.Fatalf("invalid input returned %d, want 400 with no generated daemon.json", resp.StatusCode)
+	}
+
+	resp = h.post("/config", url.Values{
+		"existing": {`{"insecure-registries":["legacy.example:5000"]}`},
+	})
+	body = h.body(resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("corrected input returned %d, want 200", resp.StatusCode)
+	}
+	if daemon := preContent(t, body, "daemon-json"); !strings.Contains(daemon, `"legacy.example:5000"`) {
+		t.Errorf("corrected input lost its existing registry: %s", daemon)
+	}
+}
+
 func TestConfigWithNothingToGenerateFromExplainsItself(t *testing.T) {
 	h := newHarness(t)
 	h.setup()
